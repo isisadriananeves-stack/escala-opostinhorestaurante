@@ -16,6 +16,7 @@ import {
 import { descreverFerias, feriasAtuaisOuProximas } from "@/lib/ferias";
 import { podeTrabalharNoTurno } from "@/lib/turnos";
 import { identidade } from "@/config/identidade";
+import { ENDERECO_SITE } from "@/config/unidade";
 import { AvisoErro, AvisoSemVariaveis, mensagemDeErro } from "@/components/AvisoBanco";
 import {
   NOME_MAXIMO,
@@ -932,7 +933,9 @@ function JanelaLink({ pessoa, onFechar }: { pessoa: Funcionario; onFechar: () =>
     };
   }, [pessoa.id]);
 
-  const link = codigo ? `${window.location.origin}/minha-escala/${codigo}` : "";
+  // No computador de teste (localhost) usa o próprio endereço; no site, sempre o principal.
+  const endereco = window.location.hostname === "localhost" ? window.location.origin : ENDERECO_SITE;
+  const link = codigo ? `${endereco}/minha-escala/${codigo}` : "";
   const mensagem = `Oi, ${primeiroNome}! Este é o seu link para ver a sua escala e as suas folgas no ${identidade.nome}: ${link}\n\nO link é só seu: não repasse.`;
   const digitos = (pessoa.telefone ?? "").replace(/\D/g, "");
   const whatsapp =
