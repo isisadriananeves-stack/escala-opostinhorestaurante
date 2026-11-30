@@ -5,6 +5,7 @@
 // este portão só organiza a entrada e a saída.
 
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { supabase, variaveisConfiguradas } from "@/lib/supabase";
 import { identidade } from "@/config/identidade";
@@ -41,6 +42,9 @@ export function Portao({
 }) {
   const semVariaveis = !variaveisConfiguradas();
   const [estado, setEstado] = useState<Estado>({ tipo: "verificando" });
+  // Única exceção ao login: a página "Minha escala" (link pessoal de cada funcionário),
+  // que só mostra a escala da pessoa do link (veja src/app/minha-escala).
+  const paginaPublica = (usePathname() ?? "").startsWith("/minha-escala/");
 
   useEffect(() => {
     if (semVariaveis) return;
@@ -76,6 +80,15 @@ export function Portao({
     await supabase().auth.signOut();
     setEstado({ tipo: "sem-login" });
   }, []);
+
+  if (paginaPublica) {
+    return (
+      <>
+        <CabecalhoSimples />
+        <main className="mx-auto w-full max-w-md flex-1 px-4 py-5">{children}</main>
+      </>
+    );
+  }
 
   // Sem as variáveis do banco, cada tela já mostra o aviso de configuração.
   if (semVariaveis) {

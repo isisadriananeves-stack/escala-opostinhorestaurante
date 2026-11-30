@@ -15,6 +15,7 @@ import {
 } from "@/lib/tipos";
 import { descreverFerias, feriasAtuaisOuProximas } from "@/lib/ferias";
 import { podeTrabalharNoTurno } from "@/lib/turnos";
+import { identidade } from "@/config/identidade";
 import { AvisoErro, AvisoSemVariaveis, mensagemDeErro } from "@/components/AvisoBanco";
 import {
   NOME_MAXIMO,
@@ -118,6 +119,8 @@ export default function Equipe() {
   const [ferias, setFerias] = useState<Ferias[]>([]);
   // Pessoa com a janela de férias aberta.
   const [feriasDe, setFeriasDe] = useState<Funcionario | null>(null);
+  // Pessoa com a janela do link pessoal da escala aberta.
+  const [linkDe, setLinkDe] = useState<Funcionario | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [formulario, setFormulario] = useState<Formulario | null>(null);
@@ -498,6 +501,8 @@ export default function Equipe() {
         </section>
       )}
 
+      {linkDe && <JanelaLink pessoa={linkDe} onFechar={() => setLinkDe(null)} />}
+
       {feriasDe && (
         <JanelaFerias
           pessoa={feriasDe}
@@ -547,10 +552,17 @@ export default function Equipe() {
                   </button>
                   <button
                     type="button"
-                    className="botao-secundario col-span-2"
+                    className="botao-secundario"
                     onClick={() => setFeriasDe(f)}
                   >
                     Férias
+                  </button>
+                  <button
+                    type="button"
+                    className="botao-secundario px-2"
+                    onClick={() => setLinkDe(f)}
+                  >
+                    Link da escala
                   </button>
                 </div>
               </li>
@@ -844,6 +856,183 @@ function JanelaFerias({
               </ul>
             )}
           </div>
+        </div>
+
+        <div className="border-t border-neutral-200 p-4">
+          <button type="button" className="botao w-full" onClick={onFechar}>
+            Pronto
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Código aleatório e longo para o link pessoal (impossível de adivinhar). */
+function novoCodigo(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+/** Janela do link pessoal da escala: copiar, mandar no WhatsApp e trocar. */
+function JanelaLink({ pessoa, onFechar }: { pessoa: Funcionario; onFechar: () => void }) {
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [salvando, setSalvando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const primeiroNome = pessoa.nome.split(/\s+/)[0];
+
+  useEffect(() => {
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === "Escape") onFechar();
+    }
+    window.addEventListener("keydown", aoTeclar);
+    const overflowAntigo = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", aoTeclar);
+      document.body.style.overflow = overflowAntigo;
+    };
+  }, [onFechar]);
+
+  // Busca o código da pessoa; se ainda não tiver, cria um.
+  useEffect(() => {
+    let valido = true;
+    const db = supabase();
+    db.from("funcionarios")
+      .select("link_codigo")
+      .eq("id", pessoa.id)
+      .single()
+      .then(async ({ data, error }) => {
+        if (!valido) return;
+        if (error) throw error;
+        let atual = (data as { link_codigo: string | null } | null)?.link_codigo ?? null;
+        if (!atual) {
+          atual = novoCodigo();
+          const { error: erroGravar } = await db
+            .from("funcionarios")
+            .update({ link_codigo: atual })
+            .eq("id", pessoa.id);
+          if (erroGravar) throw erroGravar;
+        }
+        if (valido) setCodigo(atual);
+      })
+      .then(undefined, (e: unknown) => {
+        if (valido) setAviso({ ok: false, texto: `Não foi possível criar o link. Detalhe: ${mensagemDeErro(e)}` });
+      })
+      .then(() => {
+        if (valido) setCarregando(false);
+      });
+    return () => {
+      valido = false;
+    };
+  }, [pessoa.id]);
+
+  const link = codigo ? `${window.location.origin}/minha-escala/${codigo}` : "";
+  const mensagem = `Oi, ${primeiroNome}! Este é o seu link para ver a sua escala e as suas folgas no ${identidade.nome}: ${link}\n\nO link é só seu: não repasse.`;
+  const digitos = (pessoa.telefone ?? "").replace(/\D/g, "");
+  const whatsapp =
+    (digitos.length === 10 || digitos.length === 11
+      ? `https://wa.me/55${digitos}`
+      : "https://wa.me/") + `?text=${encodeURIComponent(mensagem)}`;
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setAviso({ ok: true, texto: "Link copiado." });
+    } catch {
+      setAviso({ ok: false, texto: "Não deu para copiar sozinho: toque e segure no link para copiar." });
+    }
+  }
+
+  async function trocar() {
+    if (
+      !window.confirm(
+        `Trocar o link de ${primeiroNome}? O link antigo para de funcionar, e você vai precisar mandar o novo.`,
+      )
+    ) {
+      return;
+    }
+    setSalvando(true);
+    setAviso(null);
+    try {
+      const novo = novoCodigo();
+      const { error } = await supabase()
+        .from("funcionarios")
+        .update({ link_codigo: novo })
+        .eq("id", pessoa.id);
+      if (error) throw error;
+      setCodigo(novo);
+      setAviso({ ok: true, texto: "Link trocado. O antigo não funciona mais: mande o novo." });
+    } catch (e) {
+      setAviso({ ok: false, texto: `Não foi possível trocar. Detalhe: ${mensagemDeErro(e)}` });
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-20 flex items-end justify-center bg-black/40 sm:items-center"
+      onClick={onFechar}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Link da escala de ${pessoa.nome}`}
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-lg sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="border-b border-neutral-200 p-4">
+          <p className="titulo text-xl" style={{ color: "var(--cor-principal)" }}>
+            Link da escala · {primeiroNome}
+          </p>
+          <p className="text-sm text-neutral-600">
+            Abre sem senha e mostra só a escala e as folgas de {primeiroNome}.
+          </p>
+        </div>
+
+        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+          {carregando ? (
+            <p className="text-neutral-600">Preparando o link...</p>
+          ) : codigo ? (
+            <>
+              <p className="break-all rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm select-all">
+                {link}
+              </p>
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="botao w-full">
+                Mandar no WhatsApp
+              </a>
+              <p className="text-xs text-neutral-600">
+                {digitos.length >= 10
+                  ? `Abre a conversa com ${primeiroNome} (${pessoa.telefone}).`
+                  : "Sem telefone cadastrado: o WhatsApp abre para você escolher o contato."}
+              </p>
+              <button type="button" className="botao-secundario w-full" onClick={copiar}>
+                Copiar link
+              </button>
+              <button
+                type="button"
+                className="w-full text-sm font-semibold text-red-700 underline"
+                onClick={trocar}
+                disabled={salvando}
+              >
+                {salvando ? "Trocando..." : "Trocar link (o antigo para de funcionar)"}
+              </button>
+            </>
+          ) : null}
+          {aviso && (
+            <p
+              className={`text-sm font-semibold ${aviso.ok ? "text-green-800" : "text-red-700"}`}
+              role={aviso.ok ? "status" : "alert"}
+            >
+              {aviso.texto}
+            </p>
+          )}
         </div>
 
         <div className="border-t border-neutral-200 p-4">

@@ -64,6 +64,19 @@ export const CAMPOS_DIA_FECHADO = "data, motivo";
 export type Ferias = { id: string; funcionario_id: string; inicio: string; fim: string };
 export const CAMPOS_FERIAS = "id, funcionario_id, inicio, fim";
 
+// O que a página "Minha escala" recebe do banco (função escala_do_link):
+// só os dados da pessoa do link, sem CPF e sem telefone.
+export type EscalaDoLink = {
+  nome: string; // primeiro nome
+  funcao: string;
+  turno_padrao: string | null;
+  escalas: { data: string; turno: string }[];
+  dias_montados: string[]; // dias em que a escala já foi montada
+  fechados: { data: string; motivo: string }[];
+  ferias: { inicio: string; fim: string }[];
+  folgas_fixas: string[];
+};
+
 export type Escala = {
   id: string;
   data: string; // "2026-11-20"

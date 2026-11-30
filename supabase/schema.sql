@@ -342,6 +342,52 @@ create trigger confere_ferias before insert or update of data, funcionario_id on
   for each row execute function escalas_confere_ferias();
 
 -- ---------------------------------------------------------------------
+-- Link pessoal da escala ("Minha escala"): cada funcionário pode ter um código
+-- aleatório e longo. Quem abre /minha-escala/<código> vê só a escala dessa pessoa,
+-- sem login. Funcionário desativado: o link para de funcionar.
+-- ---------------------------------------------------------------------
+alter table funcionarios add column if not exists link_codigo text unique;
+alter table funcionarios drop constraint if exists funcionarios_link_codigo_tamanho;
+alter table funcionarios add constraint funcionarios_link_codigo_tamanho
+  check (link_codigo is null or char_length(link_codigo) >= 24);
+
+-- Devolve só os dados da pessoa do link (sem CPF, sem telefone, sem outras pessoas).
+create or replace function escala_do_link(p_codigo text, p_inicio date, p_fim date) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare
+  pessoa funcionarios%rowtype;
+begin
+  if p_codigo is null or char_length(p_codigo) < 24 then return null; end if;
+  if p_inicio is null or p_fim is null or p_fim < p_inicio or p_fim - p_inicio > 62 then return null; end if;
+  select * into pessoa from funcionarios where link_codigo = p_codigo and ativo;
+  if not found then return null; end if;
+  return json_build_object(
+    'nome', split_part(btrim(pessoa.nome), ' ', 1),
+    'funcao', pessoa.funcao,
+    'turno_padrao', (select t.nome from turnos t where t.id = pessoa.turno_padrao),
+    'escalas', coalesce((
+      select json_agg(json_build_object('data', e.data, 'turno', t.nome) order by e.data, t.ordem)
+      from escalas e join turnos t on t.id = e.turno_id
+      where e.funcionario_id = pessoa.id and e.data between p_inicio and p_fim), '[]'::json),
+    -- Dias em que a escala já foi montada (alguém escalado): só as datas.
+    'dias_montados', coalesce((
+      select json_agg(distinct e.data) from escalas e where e.data between p_inicio and p_fim), '[]'::json),
+    'fechados', coalesce((
+      select json_agg(json_build_object('data', d.data, 'motivo', d.motivo) order by d.data)
+      from dias_fechados d where d.data between p_inicio and p_fim), '[]'::json),
+    'ferias', coalesce((
+      select json_agg(json_build_object('inicio', x.inicio, 'fim', x.fim) order by x.inicio)
+      from ferias x where x.funcionario_id = pessoa.id and x.inicio <= p_fim and x.fim >= p_inicio), '[]'::json),
+    'folgas_fixas', coalesce((
+      select json_agg(g.dia order by g.dia)
+      from (select d::date as dia from generate_series(p_inicio, p_fim, interval '1 day') d) g
+      where tem_folga_fixa(pessoa.id, g.dia)), '[]'::json)
+  );
+end $$;
+revoke all on function escala_do_link(text, date, date) from public;
+grant execute on function escala_do_link(text, date, date) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
 -- Dados de exemplo (restaurante fictício Vila Tempero)
 -- Os CPFs são fictícios e batem com a API de ponto de demonstração.
 -- ---------------------------------------------------------------------
