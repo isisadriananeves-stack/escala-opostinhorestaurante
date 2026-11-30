@@ -53,6 +53,15 @@ import { FolgasDoMes } from "@/components/FolgasDoMes";
 // Dia aberto para editar: de quem e qual dia.
 type DiaAberto = { funcionarioId: string; dia: string };
 
+// O que o "Preencher semana" vai fazer (mostrado na janela de confirmação).
+type PlanoPreencher = {
+  novas: { data: string; turno_id: string; funcionario_id: string }[];
+  nomes: string[]; // quem vai ser preenchido (primeiro nome)
+  jaTinham: number; // pessoas que já têm escala na semana (não mudam)
+  turnosJaMarcados: number; // turnos já marcados na semana
+  semTurno: string[]; // ativos sem turno padrão (ficam de fora)
+};
+
 // "Modo folga" (tocar no dia troca entre folga e o turno padrão): a tela lembra
 // a escolha neste aparelho. Se o navegador não deixar guardar, vale só até fechar.
 const CHAVE_MODO_FOLGA = "folgas:modo-folga";
@@ -141,6 +150,12 @@ export default function Folgas() {
   // Recado no topo da tela (preencher semana, modo folga).
   const [avisoTopo, setAvisoTopo] = useState<{ ok: boolean; texto: string } | null>(null);
   const modoFolga = useSyncExternalStore(assinarModoFolga, lerModoFolga, () => false);
+  // Janela de confirmação do "Preencher semana" e o último preenchimento (para desfazer).
+  const [confirmarPreencher, setConfirmarPreencher] = useState<PlanoPreencher | null>(null);
+  const [ultimoPreenchimento, setUltimoPreenchimento] = useState<{
+    semana: string;
+    ids: string[];
+  } | null>(null);
   // Ordem dos cartões "congelada" ao abrir um dia, para o cartão não pular de lugar
   // enquanto você edita. Volta a ordenar ao trocar de semana.
   const [ordemCongelada, setOrdemCongelada] = useState<string[] | null>(null);
@@ -203,6 +218,8 @@ export default function Folgas() {
     setDeslocamento(novoDeslocamento);
     setOrdemCongelada(null);
     setAvisoTopo(null);
+    setUltimoPreenchimento(null);
+    setConfirmarPreencher(null);
     fecharJanela();
   }
 
@@ -361,11 +378,12 @@ export default function Folgas() {
   };
 
   // Preencher semana: todo mundo trabalhando todos os dias no turno padrão,
-  // menos folga fixa de domingo e dia fechado. Quem já tem escala na semana fica como está.
-  function preencherSemana() {
+  // menos folga fixa de domingo, férias e dia fechado. Quem já tem escala na semana
+  // fica como está (nada é apagado). Antes de gravar, abre a janela de confirmação.
+  function planejarPreenchimento(): PlanoPreencher {
     const novas: { data: string; turno_id: string; funcionario_id: string }[] = [];
+    const nomes: string[] = [];
     const semTurno: string[] = [];
-    let pessoas = 0;
     let jaTinham = 0;
     for (const f of funcionarios.filter((p) => p.ativo)) {
       if (escalas.some((e) => e.funcionario_id === f.id && dias.includes(e.data))) {
@@ -385,36 +403,46 @@ export default function Folgas() {
             !feriasNoDia(mapaFerias, f.id, d),
         )
         .map((d) => ({ data: d, turno_id: turno.id, funcionario_id: f.id }));
-      if (daPessoa.length > 0) pessoas++;
+      if (daPessoa.length > 0) nomes.push(f.nome.split(/\s+/)[0]);
       novas.push(...daPessoa);
     }
-    const extras = [
-      jaTinham > 0
-        ? `${jaTinham} ${jaTinham === 1 ? "pessoa já tem" : "pessoas já têm"} escala nesta semana e ${jaTinham === 1 ? "fica" : "ficam"} como está.`
-        : "",
-      semTurno.length > 0 ? `Sem turno padrão (cadastre na tela Equipe): ${semTurno.join(", ")}.` : "",
-    ].filter(Boolean);
-    if (novas.length === 0) {
-      setAvisoTopo({ ok: false, texto: ["Nada para preencher.", ...extras].join(" ") });
-      return;
-    }
-    const pergunta = [
-      `Vai marcar ${novas.length} turnos para ${pessoas} ${pessoas === 1 ? "pessoa" : "pessoas"}, no turno padrão de cada uma (menos folgas fixas de domingo, férias e dias fechados).`,
-      ...extras,
-      "Confirmar?",
-    ].join("\n\n");
-    if (!window.confirm(pergunta)) return;
-    congelarOrdem();
+    const turnosJaMarcados = escalas.filter((e) => dias.includes(e.data)).length;
+    return { novas, nomes, jaTinham, turnosJaMarcados, semTurno };
+  }
+
+  function preencherSemana() {
     setAvisoTopo(null);
+    setConfirmarPreencher(planejarPreenchimento());
+  }
+
+  function confirmarPreenchimento(plano: PlanoPreencher) {
+    setConfirmarPreencher(null);
+    if (!inicioSemana || plano.novas.length === 0) return;
+    congelarOrdem();
+    const semana = inicioSemana;
     return gravar(async () => {
-      const criadas = await escalarVarias(novas);
+      const criadas = await escalarVarias(plano.novas);
       setEscalas((lista) => [...lista, ...criadas]);
+      setUltimoPreenchimento({ semana, ids: criadas.map((e) => e.id) });
       setAvisoTopo({
         ok: true,
-        texto: [
-          `Pronto: ${criadas.length} turnos marcados. Agora marque as folgas de cada pessoa.`,
-          ...extras,
-        ].join(" "),
+        texto: `Pronto: ${criadas.length} turnos marcados para ${plano.nomes.join(", ")}. Agora marque as folgas de cada pessoa.`,
+      });
+    });
+  }
+
+  // Desfazer: tira só os turnos que o último "Preencher semana" criou.
+  function desfazerPreenchimento() {
+    if (!ultimoPreenchimento) return;
+    const ids = new Set(ultimoPreenchimento.ids);
+    const aindaExistem = escalas.filter((e) => ids.has(e.id)).map((e) => e.id);
+    setUltimoPreenchimento(null);
+    return gravar(async () => {
+      await tirarDaEscala(aindaExistem);
+      setEscalas((lista) => lista.filter((e) => !ids.has(e.id)));
+      setAvisoTopo({
+        ok: true,
+        texto: `Preenchimento desfeito: ${aindaExistem.length} ${aindaExistem.length === 1 ? "turno saiu" : "turnos saíram"} da escala. O que já existia antes continua igual.`,
       });
     });
   }
@@ -573,8 +601,18 @@ export default function Folgas() {
             </button>
             <p className="text-sm text-neutral-600">
               Marca todo mundo em todos os dias, no turno padrão de cada um (menos folgas fixas
-              de domingo e dias fechados). Quem já tem escala nesta semana não muda.
+              de domingo, férias e dias fechados). Quem já tem escala nesta semana não muda.
             </p>
+            {ultimoPreenchimento && ultimoPreenchimento.semana === inicioSemana && (
+              <button
+                type="button"
+                className="botao-secundario w-full"
+                onClick={desfazerPreenchimento}
+                disabled={salvando}
+              >
+                Desfazer preenchimento ({ultimoPreenchimento.ids.length} turnos)
+              </button>
+            )}
             <button
               type="button"
               role="switch"
@@ -634,6 +672,14 @@ export default function Folgas() {
             ))}
           </ul>
         </>
+      )}
+
+      {confirmarPreencher && (
+        <ConfirmarPreenchimento
+          plano={confirmarPreencher}
+          onConfirmar={() => confirmarPreenchimento(confirmarPreencher)}
+          onCancelar={() => setConfirmarPreencher(null)}
+        />
       )}
 
       {aberto && pessoaAberta && inicioSemana && !carregando && (
@@ -1017,6 +1063,121 @@ function EditarDia({
           <button type="button" className="botao w-full" onClick={onFechar}>
             Pronto
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Janela de confirmação do "Preencher semana": deixa claro o que muda e o que não muda. */
+function ConfirmarPreenchimento({
+  plano,
+  onConfirmar,
+  onCancelar,
+}: {
+  plano: PlanoPreencher;
+  onConfirmar: () => void;
+  onCancelar: () => void;
+}) {
+  useEffect(() => {
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === "Escape") onCancelar();
+    }
+    window.addEventListener("keydown", aoTeclar);
+    const overflowAntigo = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", aoTeclar);
+      document.body.style.overflow = overflowAntigo;
+    };
+  }, [onCancelar]);
+
+  const jaMontada = plano.turnosJaMarcados > 0;
+  const nada = plano.novas.length === 0;
+  const titulo = nada
+    ? "Nada para preencher"
+    : jaMontada
+      ? "⚠ Esta semana já tem escala"
+      : "Preencher a semana?";
+
+  return (
+    <div
+      className="fixed inset-0 z-30 flex items-end justify-center bg-black/40 sm:items-center"
+      onClick={onCancelar}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={titulo}
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-lg sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="border-b border-neutral-200 p-4">
+          <p
+            className={`titulo text-xl ${jaMontada && !nada ? "text-red-700" : ""}`}
+            style={jaMontada && !nada ? undefined : { color: "var(--cor-principal)" }}
+          >
+            {titulo}
+          </p>
+        </div>
+
+        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+          {jaMontada && (
+            <p className="rounded-lg border border-green-300 bg-green-50 p-3 text-green-900">
+              <strong>
+                {plano.turnosJaMarcados} {plano.turnosJaMarcados === 1 ? "turno já está marcado" : "turnos já estão marcados"}{" "}
+                ({plano.jaTinham} {plano.jaTinham === 1 ? "pessoa" : "pessoas"}).
+              </strong>{" "}
+              Nada disso será apagado nem mudado.
+            </p>
+          )}
+          {nada ? (
+            <p className="text-neutral-700">
+              Todo mundo com turno padrão já tem escala nesta semana. O botão só preenche quem está
+              sem nenhum turno.
+            </p>
+          ) : (
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Vão ser marcados todos os dias, no turno padrão ({plano.novas.length} turnos):
+              </p>
+              <p className="text-lg">{plano.nomes.join(", ")}</p>
+              <p className="text-sm text-neutral-600">
+                Ficam de fora as folgas fixas de domingo, as férias e os dias fechados. Depois é
+                só marcar as folgas de cada pessoa.
+              </p>
+              {jaMontada && (
+                <p className="text-sm font-semibold text-red-700">
+                  Confira se alguma dessas pessoas ficou sem turno de propósito (por exemplo, vai
+                  faltar a semana toda).
+                </p>
+              )}
+            </div>
+          )}
+          {plano.semTurno.length > 0 && (
+            <p className="text-sm text-amber-700">
+              Sem turno padrão (ficam de fora; cadastre na tela Equipe): {plano.semTurno.join(", ")}.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2 border-t border-neutral-200 p-4">
+          {nada ? (
+            <button type="button" className="botao w-full" onClick={onCancelar}>
+              Entendi
+            </button>
+          ) : (
+            <>
+              <button type="button" className="botao w-full" onClick={onCancelar} autoFocus>
+                Cancelar
+              </button>
+              <button type="button" className="botao-secundario w-full" onClick={onConfirmar}>
+                {plano.nomes.length === 1
+                  ? `Sim, preencher ${plano.nomes[0]}`
+                  : "Sim, preencher essas pessoas"}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
