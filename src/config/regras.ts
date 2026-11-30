@@ -139,7 +139,7 @@ const SABADO = [6];
 
 const REGRAS_CENTRO: RegrasDaCasa = {
   ...REGRAS_VILA_GALVAO,
-  inicioDasEscalas: "2026-11-29",
+  inicioDasEscalas: "2026-12-13",
   semanasModelo: null,
   minimos: [
     {
