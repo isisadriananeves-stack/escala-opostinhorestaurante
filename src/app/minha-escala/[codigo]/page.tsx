@@ -1,7 +1,7 @@
 "use client";
 
 // "Minha escala": página do link pessoal de cada funcionário (sem login).
-// Mostra só a escala da pessoa do link, da semana atual e das 3 seguintes.
+// Mostra só a escala da pessoa do link, da semana atual e das 5 seguintes (6 semanas).
 // Os dados vêm da função escala_do_link do banco, que não devolve CPF, telefone
 // nem dados de outras pessoas. Funcionário desativado ou link trocado: "Link inválido".
 
@@ -13,7 +13,7 @@ import type { EscalaDoLink } from "@/lib/tipos";
 import { DIAS_SEMANA_CURTO, diaMes, hojeISO, inicioDaSemana, paraData, somarDias } from "@/lib/datas";
 import { semanaBase } from "@/lib/semanas";
 
-const SEMANAS = 4;
+const SEMANAS = 6;
 
 const nadaParaOuvir = () => () => {};
 function useHoje(): string {
