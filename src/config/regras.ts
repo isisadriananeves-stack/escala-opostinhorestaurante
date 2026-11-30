@@ -130,11 +130,67 @@ const REGRAS_VILA_GALVAO: RegrasDaCasa = {
   },
 };
 
-// Unidade Centro: mesmas regras, escalas a partir de 29/11/2026, ainda sem semanas modelo.
+// Unidade Centro: escalas a partir de 29/11/2026, ainda sem semanas modelo.
+// Mínimos próprios; no Centro não há função Caixa (o gerente faz o caixa).
+// O resto (folgas, dias seguidos, domingos, fecha e abre, conferência) é igual ao da Vila Galvão.
+const DOMINGO_A_QUINTA = [0, 1, 2, 3, 4];
+const SEXTA = [5];
+const SABADO = [6];
+
 const REGRAS_CENTRO: RegrasDaCasa = {
   ...REGRAS_VILA_GALVAO,
   inicioDasEscalas: "2026-11-29",
   semanasModelo: null,
+  minimos: [
+    {
+      turno: "Jantar",
+      dias: TODOS_OS_DIAS,
+      descricao: "Jantar, todos os dias",
+      funcoes: [
+        { funcao: "Salão", minimo: 1 },
+        { funcao: "Copa", minimo: 1 },
+        { funcao: "Chapa", minimo: 1 },
+        { funcao: "Cozinha", minimo: 1 },
+        { funcao: "Gerência", minimo: 1 },
+      ],
+    },
+    {
+      turno: "Almoço",
+      dias: DOMINGO_A_QUINTA,
+      descricao: "Almoço, domingo a quinta",
+      funcoes: [
+        { funcao: "Chapa", minimo: 2 },
+        { funcao: "Cozinha", minimo: 2 },
+        { funcao: "Salão", minimo: 2 },
+        { funcao: "Copa", minimo: 1 },
+        { funcao: "Gerência", minimo: 1, observacao: "faz o caixa" },
+      ],
+    },
+    {
+      turno: "Almoço",
+      dias: SEXTA,
+      descricao: "Almoço, sexta",
+      funcoes: [
+        { funcao: "Chapa", minimo: 2 },
+        { funcao: "Cozinha", minimo: 2 },
+        { funcao: "Salão", minimo: 3 },
+        { funcao: "Copa", minimo: 1 },
+        { funcao: "Gerência", minimo: 1, observacao: "faz o caixa" },
+      ],
+    },
+    {
+      turno: "Almoço",
+      dias: SABADO,
+      descricao: "Almoço, sábado",
+      funcoes: [
+        { funcao: "Chapa", minimo: 2 },
+        { funcao: "Cozinha", minimo: 3 },
+        { funcao: "Salão", minimo: 3 },
+        { funcao: "Copa", minimo: 1 },
+        { funcao: "Gerência", minimo: 1, observacao: "faz o caixa" },
+      ],
+    },
+  ],
 };
 
 export const REGRAS: RegrasDaCasa = UNIDADE === "centro" ? REGRAS_CENTRO : REGRAS_VILA_GALVAO;
