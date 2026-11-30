@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import type { DiaFechado, Escala, Ferias, FuncionarioEscala } from "@/lib/tipos";
-import { diaMes } from "@/lib/datas";
+import { diaMes, inicioDaSemana, somarDias } from "@/lib/datas";
 import { feriasPorPessoa } from "@/lib/ferias";
 import { buscarEscalasEntre } from "@/lib/escalas";
 import { contarFolgasDoMes, limitesDoMes, somarMeses, type LinhaDoMes } from "@/lib/folgas-mes";
@@ -70,7 +70,8 @@ export function FolgasDoMes({
   useEffect(() => {
     let valido = true;
     const { primeiro, ultimo } = limitesDoMes(anoMes);
-    buscarEscalasEntre(primeiro, ultimo)
+    // Semanas inteiras (domingo a sábado) que tocam o mês, para saber quais estão montadas.
+    buscarEscalasEntre(inicioDaSemana(primeiro), somarDias(inicioDaSemana(ultimo), 6))
       .then((lista) => {
         if (!valido) return;
         setEscalas(lista);

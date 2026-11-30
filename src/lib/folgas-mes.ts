@@ -4,11 +4,12 @@
 // - folga = dia sem nenhum turno (a folga fixa de domingo conta como folga);
 // - dia com o restaurante fechado (Natal, Ano Novo) não entra na conta;
 // - férias não são folga: contam à parte;
-// - dia em que ninguém está escalado = escala ainda não montada: fica fora da conta;
+// - semana em que ninguém está escalado = escala ainda não montada: fica fora da conta
+//   (numa semana já montada, um dia sem ninguém escalado é folga para todos, ex.: 31/12);
 // - a conta começa no início das escalas (REGRAS.inicioDasEscalas).
 
 import type { Escala, Ferias, FuncionarioEscala } from "@/lib/tipos";
-import { paraData, paraISO, somarDias } from "@/lib/datas";
+import { inicioDaSemana, paraData, paraISO, somarDias } from "@/lib/datas";
 import { feriasNoDia } from "@/lib/ferias";
 
 export type LinhaDoMes = {
@@ -47,7 +48,7 @@ export function contarFolgasDoMes(params: {
   anoMes: string; // "AAAA-MM"
   inicioDasEscalas: string;
   funcionarios: FuncionarioEscala[]; // só os ativos
-  escalas: Escala[]; // do mês
+  escalas: Escala[]; // do mês (de preferência das semanas inteiras que tocam o mês)
   fechados: Set<string>;
   mapaFerias: Map<string, Ferias[]>;
 }): FolgasDoMes {
@@ -57,10 +58,12 @@ export function contarFolgasDoMes(params: {
 
   const dias: string[] = [];
   for (let d = inicio; d <= ultimo; d = somarDias(d, 1)) dias.push(d);
-  const comEscala = new Set(escalas.map((e) => e.data));
+  // A escala está montada na semana (domingo a sábado) se alguém está escalado nela.
+  const semanasMontadas = new Set(escalas.map((e) => inicioDaSemana(e.data)));
+  const montado = (d: string) => semanasMontadas.has(inicioDaSemana(d));
   const diasFechados = dias.filter((d) => fechados.has(d));
-  const diasMontados = dias.filter((d) => !fechados.has(d) && comEscala.has(d));
-  const diasSemEscala = dias.filter((d) => !fechados.has(d) && !comEscala.has(d));
+  const diasMontados = dias.filter((d) => !fechados.has(d) && montado(d));
+  const diasSemEscala = dias.filter((d) => !fechados.has(d) && !montado(d));
 
   const diasDaPessoa = new Map<string, Set<string>>();
   for (const e of escalas) {

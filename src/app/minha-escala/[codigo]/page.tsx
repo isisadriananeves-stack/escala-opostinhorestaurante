@@ -10,7 +10,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase, variaveisConfiguradas } from "@/lib/supabase";
 import { identidade } from "@/config/identidade";
 import type { EscalaDoLink } from "@/lib/tipos";
-import { DIAS_SEMANA_CURTO, diaMes, hojeISO, paraData, somarDias } from "@/lib/datas";
+import { DIAS_SEMANA_CURTO, diaMes, hojeISO, inicioDaSemana, paraData, somarDias } from "@/lib/datas";
 import { semanaBase } from "@/lib/semanas";
 
 const SEMANAS = 4;
@@ -28,15 +28,16 @@ type Situacao =
   | { tipo: "fechado"; motivo: string }
   | { tipo: "a-definir" };
 
-function situacaoDoDia(dados: EscalaDoLink, dia: string): Situacao {
+function situacaoDoDia(dados: EscalaDoLink, dia: string, semanasMontadas: Set<string>): Situacao {
   const fechado = dados.fechados.find((d) => d.data === dia);
   if (fechado) return { tipo: "fechado", motivo: fechado.motivo };
   const turnos = dados.escalas.filter((e) => e.data === dia).map((e) => e.turno);
   if (turnos.length > 0) return { tipo: "turno", turnos };
   if (dados.ferias.some((f) => f.inicio <= dia && dia <= f.fim)) return { tipo: "ferias" };
   if (dados.folgas_fixas.includes(dia)) return { tipo: "folga-fixa" };
-  // Ninguém escalado nesse dia ainda: a escala não foi montada (não é folga).
-  if (!dados.dias_montados.includes(dia)) return { tipo: "a-definir" };
+  // Ninguém escalado na semana inteira: a escala ainda não foi montada (não é folga).
+  // Numa semana já montada, dia sem ninguém escalado é folga para todos (ex.: 31/12).
+  if (!semanasMontadas.has(inicioDaSemana(dia))) return { tipo: "a-definir" };
   return { tipo: "folga" };
 }
 
@@ -122,6 +123,7 @@ export default function MinhaEscala() {
   }
 
   const semanas = Array.from({ length: SEMANAS }, (_, i) => somarDias(inicio, i * 7));
+  const semanasMontadas = new Set(dados.dias_montados.map((d) => inicioDaSemana(d)));
 
   return (
     <div className="space-y-4">
@@ -136,7 +138,7 @@ export default function MinhaEscala() {
 
       {semanas.map((domingo) => {
         const dias = Array.from({ length: 7 }, (_, i) => somarDias(domingo, i));
-        const situacoes = dias.map((d) => situacaoDoDia(dados, d));
+        const situacoes = dias.map((d) => situacaoDoDia(dados, d, semanasMontadas));
         const folgas = situacoes.filter((s) => s.tipo === "folga" || s.tipo === "folga-fixa").length;
         const aDefinir = situacoes.every((s) => s.tipo === "a-definir" || s.tipo === "fechado");
         // Com algum dia ainda sem escala, a contagem de folgas não está fechada: não mostra.
