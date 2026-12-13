@@ -5,4 +5,5 @@ export const menu: { rotulo: string; href: string }[] = [
   { rotulo: "Equipe", href: "/equipe" },
   { rotulo: "Conferência", href: "/conferencia" },
   { rotulo: "Folgas", href: "/folgas" },
+  { rotulo: "Férias", href: "/ferias" },
 ];
