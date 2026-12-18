@@ -30,7 +30,7 @@ export type RegraDeMinimo = {
 };
 
 export type RegrasDaCasa = {
-  // Primeiro dia com escala no sistema (um domingo, "AAAA-MM-DD"). As telas não
+  // Primeiro dia com escala no sistema (uma segunda-feira, "AAAA-MM-DD"). As telas não
   // mostram semanas antes dele, e a Conferência não cobra escala antes dele.
   inicioDasEscalas: string;
   // Semanas montadas à mão que servem de modelo para a sugestão com IA:
@@ -39,8 +39,12 @@ export type RegrasDaCasa = {
   // null = nenhuma ainda (a IA só segue as regras).
   semanasModelo: { inicio: string; fim: string } | null;
   minimos: RegraDeMinimo[];
-  // Dias sem nenhum turno na semana (domingo a sábado).
+  // Dias sem nenhum turno na semana (segunda a domingo).
   folgasPorSemana: number;
+  // A partir de qual semana (uma segunda-feira) o mínimo de folgas é cobrado.
+  // As semanas montadas antes da troca para segunda a domingo (até 07/02/2027)
+  // tiveram as folgas contadas de domingo a sábado: nelas não há alerta de folga.
+  folgasNaSemanaDesde: string;
   // Máximo de dias seguidos de trabalho sem folga (atravessa a virada da semana).
   // Dia com o restaurante fechado interrompe a sequência (a pessoa não trabalhou).
   maxDiasSeguidos: number;
@@ -66,8 +70,8 @@ export type RegrasDaCasa = {
 };
 
 const REGRAS_VILA_GALVAO: RegrasDaCasa = {
-  inicioDasEscalas: "2026-12-13",
-  semanasModelo: { inicio: "2026-12-13", fim: "2027-01-02" },
+  inicioDasEscalas: "2026-12-14",
+  semanasModelo: { inicio: "2026-12-14", fim: "2027-01-03" },
   minimos: [
     {
       turno: "Jantar",
@@ -114,6 +118,7 @@ const REGRAS_VILA_GALVAO: RegrasDaCasa = {
     },
   ],
   folgasPorSemana: 2,
+  folgasNaSemanaDesde: "2027-02-08",
   maxDiasSeguidos: 5,
   domingos: {
     mulheresEmDomingosAlternados: true,
@@ -130,7 +135,7 @@ const REGRAS_VILA_GALVAO: RegrasDaCasa = {
   },
 };
 
-// Unidade Centro: escalas a partir de 29/11/2026, ainda sem semanas modelo.
+// Unidade Centro: escalas a partir de 14/12/2026, ainda sem semanas modelo.
 // Mínimos próprios; no Centro não há função Caixa (o gerente faz o caixa).
 // O resto (folgas, dias seguidos, domingos, fecha e abre, conferência) é igual ao da Vila Galvão.
 const DOMINGO_A_QUINTA = [0, 1, 2, 3, 4];
@@ -139,7 +144,7 @@ const SABADO = [6];
 
 const REGRAS_CENTRO: RegrasDaCasa = {
   ...REGRAS_VILA_GALVAO,
-  inicioDasEscalas: "2026-12-13",
+  inicioDasEscalas: "2026-12-14",
   semanasModelo: null,
   minimos: [
     {

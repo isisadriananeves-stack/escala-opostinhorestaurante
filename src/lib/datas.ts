@@ -1,5 +1,5 @@
 // Funções de data em português, sem bibliotecas externas.
-// Semana começa no domingo e termina no sábado.
+// Semana começa na segunda e termina no domingo.
 
 export const DIAS_SEMANA_CURTO = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 export const DIAS_SEMANA = [
@@ -36,14 +36,14 @@ export function somarDias(iso: string, dias: number): string {
   return paraISO(d);
 }
 
-/** Domingo da semana que contém a data. */
+/** Segunda-feira da semana que contém a data (o domingo é o último dia da semana). */
 export function inicioDaSemana(iso: string): string {
   const d = paraData(iso);
-  d.setDate(d.getDate() - d.getDay()); // getDay(): 0 = domingo
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // getDay(): 0 = domingo, 1 = segunda
   return paraISO(d);
 }
 
-/** Os 7 dias (ISO) da semana que começa em inicioSemana (um domingo), até o sábado. */
+/** Os 7 dias (ISO) da semana que começa em inicioSemana (uma segunda), até o domingo. */
 export function diasDaSemana(inicioSemana: string): string[] {
   return Array.from({ length: 7 }, (_, i) => somarDias(inicioSemana, i));
 }

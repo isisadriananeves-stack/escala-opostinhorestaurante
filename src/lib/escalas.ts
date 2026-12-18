@@ -10,7 +10,7 @@ export const CAMPOS_ESCALA = "id, data, turno_id, funcionario_id";
 
 /**
  * Carrega a semana e os dias ao redor que as regras precisam
- * (sábado anterior, domingo seguinte e os domingos do mês).
+ * (domingo anterior, segunda seguinte e os domingos do mês).
  */
 export async function buscarEscalas(inicioSemana: string): Promise<Escala[]> {
   const { inicio, fim } = periodoParaConferir(inicioSemana);

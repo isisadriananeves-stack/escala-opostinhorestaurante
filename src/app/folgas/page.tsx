@@ -273,8 +273,11 @@ export default function Folgas() {
   if (semVariaveis) return <AvisoSemVariaveis />;
 
   const dias = inicioSemana ? diasDaSemana(inicioSemana) : [];
-  const domingo = dias[0];
+  // A semana vai de segunda a domingo: o domingo é o último dia.
+  const domingo = dias[6];
   const minimo = REGRAS.folgasPorSemana;
+  // Semanas montadas antes da troca para segunda a domingo: folgas não são cobradas.
+  const cobraFolgas = Boolean(inicioSemana && inicioSemana >= REGRAS.folgasNaSemanaDesde);
 
   // Alertas da Escala para uma lista de escalas (a atual ou uma simulada).
   const alertasPara = (lista: Escala[]) =>
@@ -336,7 +339,7 @@ export default function Folgas() {
         funcionario: f,
         turnosPorDia,
         folgas,
-        falta: diasDeFerias.size > 0 ? 0 : Math.max(0, minimo - folgas.length),
+        falta: !cobraFolgas || diasDeFerias.size > 0 ? 0 : Math.max(0, minimo - folgas.length),
         diasDeFerias,
         feriasDaSemana:
           dias.map((d) => feriasNoDia(mapaFerias, f.id, d)).find((x) => x !== null) ?? null,
@@ -572,7 +575,12 @@ export default function Folgas() {
       ) : (
         <>
           <section className="cartao space-y-1" aria-label="Resumo da semana">
-            {abaixoDoMinimo > 0 ? (
+            {!cobraFolgas ? (
+              <p className="text-sm font-semibold text-neutral-700">
+                Semana montada antes da troca para segunda a domingo: o mínimo de {minimo} folgas
+                não é cobrado aqui (as folgas foram contadas de domingo a sábado).
+              </p>
+            ) : abaixoDoMinimo > 0 ? (
               <p className="text-lg font-semibold text-red-800">
                 ⚠ {abaixoDoMinimo} {abaixoDoMinimo === 1 ? "pessoa" : "pessoas"} com menos de{" "}
                 {minimo} folgas
@@ -757,7 +765,7 @@ function CartaoFolgas({
         {dias.map((dia, i) => {
           const turnosDoDia = turnosPorDia[i] ?? [];
           const folga = turnosDoDia.length === 0;
-          const ehDomingo = i === 0;
+          const ehDomingo = i === 6;
           const fechado = folga && fechados.has(dia);
           // A folga fixa de domingo continua valendo mesmo nas férias (aparece como "Fixa").
           const fixa = !fechado && ehDomingo && folga && folgaFixaHoje;

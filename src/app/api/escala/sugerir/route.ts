@@ -1,6 +1,6 @@
 // POST /api/escala/sugerir   corpo: { "inicioSemana": "AAAA-MM-DD" }
 // Pede à IA (no servidor, com a ANTHROPIC_API_KEY) uma proposta de escala para a
-// semana que começa nesse domingo, seguindo as regras de src/config/regras.ts.
+// semana que começa nessa segunda-feira (segunda a domingo), seguindo as regras de src/config/regras.ts.
 // Não salva nada: devolve a proposta para o dono aprovar na tela.
 // Só responde para quem está conectado e liberado (veja src/lib/login-servidor.ts).
 
@@ -42,9 +42,9 @@ export async function POST(request: Request) {
   } catch {
     // corpo inválido: cai na validação abaixo
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicioSemana) || paraData(inicioSemana).getDay() !== 0) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicioSemana) || paraData(inicioSemana).getDay() !== 1) {
     return Response.json(
-      { erro: "Semana inválida. Envie o domingo no formato AAAA-MM-DD." },
+      { erro: "Semana inválida. Envie a segunda-feira no formato AAAA-MM-DD." },
       { status: 400 },
     );
   }

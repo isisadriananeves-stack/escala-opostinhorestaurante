@@ -88,7 +88,7 @@ function descreverRegras(regras: RegrasDaCasa): string {
   }
   linhas.push("");
   linhas.push(
-    `FOLGAS: cada pessoa precisa ter pelo menos ${regras.folgasPorSemana} dias sem nenhum turno na semana (domingo a sábado). Dia com o restaurante FECHADO não conta como folga.`,
+    `FOLGAS: cada pessoa precisa ter pelo menos ${regras.folgasPorSemana} dias sem nenhum turno na semana (segunda a domingo). Dia com o restaurante FECHADO não conta como folga.`,
   );
   if (regras.maxDiasSeguidos > 0) {
     linhas.push(
@@ -107,7 +107,7 @@ function descreverRegras(regras: RegrasDaCasa): string {
   }
   if (regras.fecharEAbrir.proibido) {
     linhas.push(
-      `FECHA E ABRE: quem trabalha no ${regras.fecharEAbrir.turnoQueFecha} de um dia não pode trabalhar no ${regras.fecharEAbrir.turnoQueAbre} do dia seguinte (vale também do sábado anterior para o domingo desta semana, e do último sábado desta semana para o domingo seguinte, que está no histórico).`,
+      `FECHA E ABRE: quem trabalha no ${regras.fecharEAbrir.turnoQueFecha} de um dia não pode trabalhar no ${regras.fecharEAbrir.turnoQueAbre} do dia seguinte (vale também do domingo anterior para a segunda desta semana, e do domingo desta semana para a segunda seguinte, que está no histórico).`,
     );
   }
   return linhas.join("\n");

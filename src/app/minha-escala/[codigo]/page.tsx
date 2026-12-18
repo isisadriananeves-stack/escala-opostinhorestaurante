@@ -136,18 +136,18 @@ export default function MinhaEscala() {
         <p className="mt-1 text-sm text-neutral-600">Sua escala no {identidade.nome}</p>
       </section>
 
-      {semanas.map((domingo) => {
-        const dias = Array.from({ length: 7 }, (_, i) => somarDias(domingo, i));
+      {semanas.map((segunda) => {
+        const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i));
         const situacoes = dias.map((d) => situacaoDoDia(dados, d, semanasMontadas));
         const folgas = situacoes.filter((s) => s.tipo === "folga" || s.tipo === "folga-fixa").length;
         const aDefinir = situacoes.every((s) => s.tipo === "a-definir" || s.tipo === "fechado");
         // Com algum dia ainda sem escala, a contagem de folgas não está fechada: não mostra.
         const temDiaADefinir = situacoes.some((s) => s.tipo === "a-definir");
         return (
-          <section key={domingo} className="cartao space-y-2" aria-label={`Semana de ${diaMes(domingo)}`}>
+          <section key={segunda} className="cartao space-y-2" aria-label={`Semana de ${diaMes(segunda)}`}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-lg">
-                {diaMes(domingo)} a {diaMes(dias[6])}
+                {diaMes(segunda)} a {diaMes(dias[6])}
               </h2>
               {!temDiaADefinir && (
                 <span className="text-sm font-semibold text-green-800">

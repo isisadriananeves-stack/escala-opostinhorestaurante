@@ -70,7 +70,7 @@ export function FolgasDoMes({
   useEffect(() => {
     let valido = true;
     const { primeiro, ultimo } = limitesDoMes(anoMes);
-    // Semanas inteiras (domingo a sábado) que tocam o mês, para saber quais estão montadas.
+    // Semanas inteiras (segunda a domingo) que tocam o mês, para saber quais estão montadas.
     buscarEscalasEntre(inicioDaSemana(primeiro), somarDias(inicioDaSemana(ultimo), 6))
       .then((lista) => {
         if (!valido) return;

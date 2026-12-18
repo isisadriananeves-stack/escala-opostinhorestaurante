@@ -5,7 +5,7 @@
 import { REGRAS } from "@/config/regras";
 import { inicioDaSemana, somarDias } from "@/lib/datas";
 
-/** Domingo da primeira semana com escala. */
+/** Segunda-feira da primeira semana com escala. */
 export const PRIMEIRA_SEMANA = inicioDaSemana(REGRAS.inicioDasEscalas);
 
 /** Semana em que as telas abrem: a atual ou, se ainda não chegou, a primeira semana com escala. */
@@ -14,7 +14,7 @@ export function semanaBase(hoje: string): string {
   return atual < PRIMEIRA_SEMANA ? PRIMEIRA_SEMANA : atual;
 }
 
-/** Domingo da semana mostrada, "deslocamento" semanas depois (ou antes) da semana base. */
+/** Segunda-feira da semana mostrada, "deslocamento" semanas depois (ou antes) da semana base. */
 export function semanaMostrada(hoje: string, deslocamento: number): string {
   return somarDias(semanaBase(hoje), 7 * deslocamento);
 }

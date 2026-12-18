@@ -58,7 +58,7 @@ export function contarFolgasDoMes(params: {
 
   const dias: string[] = [];
   for (let d = inicio; d <= ultimo; d = somarDias(d, 1)) dias.push(d);
-  // A escala está montada na semana (domingo a sábado) se alguém está escalado nela.
+  // A escala está montada na semana (segunda a domingo) se alguém está escalado nela.
   const semanasMontadas = new Set(escalas.map((e) => inicioDaSemana(e.data)));
   const montado = (d: string) => semanasMontadas.has(inicioDaSemana(d));
   const diasFechados = dias.filter((d) => fechados.has(d));

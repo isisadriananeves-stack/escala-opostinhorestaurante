@@ -97,16 +97,14 @@ const NOMES_MES = [
 
 /**
  * Período de datas que precisa ser carregado do banco para conferir a semana
- * (a semana, 7 dias antes e 7 depois, por causa da regra de dias seguidos,
- * e todos os domingos do mês):
- * a semana (domingo a sábado), o sábado anterior, o domingo seguinte e todos os
- * domingos do mês do domingo desta semana.
+ * (segunda a domingo): a semana, 7 dias antes e 7 depois (regra de dias seguidos,
+ * domingo anterior e fecha e abre) e todos os domingos do mês do domingo desta semana.
  */
 export function periodoParaConferir(inicioSemana: string): { inicio: string; fim: string } {
-  const sabado = somarDias(inicioSemana, 6);
-  const domingos = domingosDoMes(inicioSemana);
+  const domingo = somarDias(inicioSemana, 6);
+  const domingos = domingosDoMes(domingo);
   const candidatosInicio = [somarDias(inicioSemana, -7), domingos[0]];
-  const candidatosFim = [somarDias(sabado, 7), domingos[domingos.length - 1]];
+  const candidatosFim = [somarDias(domingo, 7), domingos[domingos.length - 1]];
   return {
     inicio: candidatosInicio.sort()[0],
     fim: candidatosFim.sort()[candidatosFim.length - 1],
@@ -178,8 +176,8 @@ export function calcularAlertas(params: {
   const mapaFerias = feriasPorPessoa(ferias);
   const fechados = new Set(diasFechados.map((d) => d.data));
   const dias = diasDaSemana(inicioSemana);
-  // A semana começa no domingo: ele é o primeiro dia.
-  const domingo = dias[0];
+  // A semana vai de segunda a domingo: o domingo é o último dia.
+  const domingo = dias[6];
   const porId = new Map(funcionarios.map((f) => [f.id, f]));
   const alertas: Alerta[] = [];
 
@@ -223,7 +221,7 @@ export function calcularAlertas(params: {
   const turnoFecha = turnos.find((t) => normalizar(t.nome) === normalizar(fecharEAbrir.turnoQueFecha));
   const turnoAbre = turnos.find((t) => normalizar(t.nome) === normalizar(fecharEAbrir.turnoQueAbre));
   if (fecharEAbrir.proibido && turnoFecha && turnoAbre) {
-    // Do sábado anterior até o último sábado da semana (o dia seguinte pode ser o domingo seguinte).
+    // Do domingo anterior até o domingo da semana (o dia seguinte pode ser a segunda seguinte).
     for (let i = -1; i <= 6; i++) {
       const diaFecha = somarDias(inicioSemana, i);
       const diaAbre = somarDias(diaFecha, 1);
@@ -249,8 +247,12 @@ export function calcularAlertas(params: {
   }
 
   // 3. Folgas na semana (dias sem nenhum turno).
+  // Semanas montadas antes da troca para segunda a domingo não são cobradas
+  // (regras.folgasNaSemanaDesde): as folgas delas foram contadas de domingo a sábado.
   const ativos = funcionarios.filter((f) => f.ativo);
+  const cobraFolgas = inicioSemana >= regras.folgasNaSemanaDesde;
   for (const f of ativos) {
+    if (!cobraFolgas) break;
     // Semana com férias: não cobra o mínimo de folgas (a pessoa acabou de descansar).
     if (dias.some((d) => deFerias(mapaFerias, f.id, d))) continue;
     const folgas = diasDeFolga(dias, diasDaPessoa.get(f.id), fechados).length;
