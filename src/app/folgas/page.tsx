@@ -49,6 +49,7 @@ import { buscarEscalas, escalar, escalarVarias, tirarDaEscala } from "@/lib/esca
 import { motivoDoTurno, podeTrabalharNoTurno } from "@/lib/turnos";
 import { descreverFerias, feriasNoDia, feriasPorPessoa } from "@/lib/ferias";
 import { FolgasDoMes } from "@/components/FolgasDoMes";
+import { BarraFixa } from "@/components/BarraFixa";
 
 // Dia aberto para editar: de quem e qual dia.
 type DiaAberto = { funcionarioId: string; dia: string };
@@ -529,42 +530,32 @@ export default function Folgas() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Folgas da semana</h1>
-        <p className="text-lg text-neutral-700">{tituloSemana}</p>
-      </div>
+      <h1 className="text-2xl font-bold">Folgas da semana</h1>
 
       {escolherVisao}
 
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          className="botao-secundario whitespace-nowrap px-1 text-sm! tracking-normal!"
-          onClick={() => trocarSemana(deslocamento - 1)}
-          disabled={!inicioSemana || !podeVoltar(inicioSemana) || salvando}
-          aria-label="Semana anterior"
-          title={inicioSemana && !podeVoltar(inicioSemana) ? "As escalas começam nesta semana" : undefined}
-        >
-          ◀ Anterior
-        </button>
-        <button
-          type="button"
-          className="botao-secundario whitespace-nowrap px-1 text-sm! tracking-normal!"
-          onClick={() => trocarSemana(0)}
-          disabled={!inicioSemana || deslocamento === 0 || salvando}
-        >
-          {hoje && antesDoInicio(hoje) ? "Início" : "Hoje"}
-        </button>
-        <button
-          type="button"
-          className="botao-secundario whitespace-nowrap px-1 text-sm! tracking-normal!"
-          onClick={() => trocarSemana(deslocamento + 1)}
-          disabled={!inicioSemana || salvando}
-          aria-label="Próxima semana"
-        >
-          Próxima ▶
-        </button>
-      </div>
+      {/* Semana e botões ficam parados no topo ao rolar a tela. */}
+      <BarraFixa
+        rotulo={tituloSemana}
+        textoAnterior="Anterior"
+        textoProxima="Próxima"
+        nomeAnterior="Semana anterior"
+        nomeProxima="Próxima semana"
+        onAnterior={() => trocarSemana(deslocamento - 1)}
+        onProxima={() => trocarSemana(deslocamento + 1)}
+        anteriorDesabilitado={!inicioSemana || !podeVoltar(inicioSemana) || salvando}
+        proximaDesabilitado={!inicioSemana || salvando}
+        dicaAnterior={inicioSemana && !podeVoltar(inicioSemana) ? "As escalas começam nesta semana" : undefined}
+      />
+
+      <button
+        type="button"
+        className="botao-secundario w-full text-sm! tracking-normal!"
+        onClick={() => trocarSemana(0)}
+        disabled={!inicioSemana || deslocamento === 0 || salvando}
+      >
+        {hoje && antesDoInicio(hoje) ? "Voltar ao início" : "Voltar para esta semana"}
+      </button>
 
       {erro && <AvisoErro mensagem={erro} />}
 

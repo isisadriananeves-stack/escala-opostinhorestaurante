@@ -11,6 +11,7 @@ import { buscarEscalasEntre } from "@/lib/escalas";
 import { contarFolgasDoMes, limitesDoMes, somarMeses, type LinhaDoMes } from "@/lib/folgas-mes";
 import { AvisoErro, mensagemDeErro } from "@/components/AvisoBanco";
 import { REGRAS } from "@/config/regras";
+import { BarraFixa } from "@/components/BarraFixa";
 
 const MESES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -123,35 +124,26 @@ export function FolgasDoMes({
 
   return (
     <div className="space-y-4">
-      <p className="text-lg capitalize text-neutral-700">{nomeDoMes(anoMes)}</p>
+      {/* Mês e botões ficam parados no topo ao rolar a tela. */}
+      <BarraFixa
+        rotulo={nomeDoMes(anoMes)}
+        textoAnterior="Anterior"
+        textoProxima="Próximo"
+        nomeAnterior="Mês anterior"
+        nomeProxima="Próximo mês"
+        onAnterior={() => setDeslocamento((d) => d - 1)}
+        onProxima={() => setDeslocamento((d) => d + 1)}
+        anteriorDesabilitado={anoMes <= primeiroMes}
+      />
 
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          className="botao-secundario whitespace-nowrap px-1 text-sm! tracking-normal!"
-          onClick={() => setDeslocamento((d) => d - 1)}
-          disabled={anoMes <= primeiroMes}
-          aria-label="Mês anterior"
-        >
-          ◀ Anterior
-        </button>
-        <button
-          type="button"
-          className="botao-secundario whitespace-nowrap px-1 text-sm! tracking-normal!"
-          onClick={() => setDeslocamento(0)}
-          disabled={deslocamento === 0}
-        >
-          {hoje.slice(0, 7) < primeiroMes ? "Início" : "Este mês"}
-        </button>
-        <button
-          type="button"
-          className="botao-secundario whitespace-nowrap px-1 text-sm! tracking-normal!"
-          onClick={() => setDeslocamento((d) => d + 1)}
-          aria-label="Próximo mês"
-        >
-          Próximo ▶
-        </button>
-      </div>
+      <button
+        type="button"
+        className="botao-secundario w-full text-sm! tracking-normal!"
+        onClick={() => setDeslocamento(0)}
+        disabled={deslocamento === 0}
+      >
+        {hoje.slice(0, 7) < primeiroMes ? "Voltar ao início" : "Voltar para este mês"}
+      </button>
 
       {erro && <AvisoErro mensagem={erro} />}
 

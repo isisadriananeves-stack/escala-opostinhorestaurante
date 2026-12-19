@@ -12,7 +12,8 @@ export function Cabecalho() {
   const sessao = useSessao();
   return (
     <header
-      className="sticky top-0 z-10 shadow-md"
+      // Na aba Folgas o cabeçalho sobe com a tela: lá só a barra da semana fica no topo.
+      className={`${caminho.startsWith("/folgas") ? "relative" : "sticky top-0"} z-10 shadow-md`}
       style={{
         background: "var(--cor-principal)",
         color: "var(--cor-texto-claro)",
