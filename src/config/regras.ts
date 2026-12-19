@@ -119,7 +119,7 @@ const REGRAS_VILA_GALVAO: RegrasDaCasa = {
   ],
   folgasPorSemana: 2,
   folgasNaSemanaDesde: "2027-02-08",
-  maxDiasSeguidos: 5,
+  maxDiasSeguidos: 6,
   domingos: {
     mulheresEmDomingosAlternados: true,
     homensDomingosDeFolgaPorMes: 1,
